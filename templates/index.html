@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXPIM — Управленческая аналитика маркетплейсов</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --ozon: #005bff;
+      --wb: #cb11ab;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 10px 18px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      padding: 11px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    header h1 { margin: 0; font-size: 19px; font-weight: 700; }
+    header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .filters label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+    input, select, button {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-secondary { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .btn-secondary:hover { background: #d1fae5; }
+
+    .btn-danger { color: var(--red); border-color: #fecaca; background: #fff; }
+    .btn-danger:hover { background: var(--red-bg); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 16px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .kpi-value { font-size: 22px; font-weight: 700; margin: 3px 0; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+      background: var(--card);
+      padding: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      flex: 1;
+      min-width: 200px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+      border: 1.5px solid transparent;
+      transition: 0.15s;
+    }
+    .tab-1 { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .tab-1:hover { background: #dbeafe; }
+    .tab-1.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+
+    .tab-2 { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .tab-2:hover { background: #d1fae5; }
+    .tab-2.active { background: #059669; color: #fff; border-color: #059669; }
+
+    .tab-3 { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+    .tab-3:hover { background: #fef3c7; }
+    .tab-3.active { background: #d97706; color: #fff; border-color: #d97706; }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .insights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 900px) { .insights { grid-template-columns: 1fr; } }
+    .insight-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+    }
+    .insight-box strong { display: block; margin-bottom: 2px; font-size: 13px; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 16px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    /* Только для 2-й вкладки — зазор 6px */
+    #tab2 .card { padding: 9px 14px; }
+    #tab2 .two-col { gap: 6px; }
+    #tab2 th, #tab2 td { padding: 5px 7px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f9fafb; color: var(--muted); font-weight: 600; font-size: 12px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-ozon { background: #e0ebff; color: var(--ozon); }
+    .badge-wb { background: #fce7f6; color: var(--wb); }
+    .fifo-pill {
+      display: inline-block;
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 11px;
+      margin: 1px 3px 1px 0;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .alert {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 8px;
+      display: none;
+    }
+    .alert.error { background: var(--red-bg); color: var(--red); border: 1px solid #fecaca; display: block; }
+    .alert.ok { background: var(--green-bg); color: var(--green); border: 1px solid #a7f3d0; display: block; }
+  </style>
+
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>EXPIM — Управленческая аналитика e-commerce</h1>
+        <p>Единый контур: закупки, складской FIFO-учёт, продажи и маржинальность Ozon / Wildberries</p>
+      </div>
+      <div class="filters">
+        <label>Период с <input type="date" id="dateFrom" /></label>
+        <label>по <input type="date" id="dateTo" /></label>
+        <button class="btn-primary" onclick="loadAnalytics()">Применить</button>
+        <button class="btn-secondary" onclick="clearFilters()">Весь период</button>
+        <button class="btn-danger" onclick="resetDemo()">Сбросить к ТЗ</button>
+      </div>
+    </header>
+
+    <div id="alertBox" class="alert"></div>
+
+    <!-- Постоянный верхний блок: 4 главных KPI собственника -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">1. Чистая прибыль</div>
+        <div class="kpi-value positive" id="kpiProfit">—</div>
+        <div class="kpi-sub" id="kpiMargin">Маржинальность: —</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Выручка продаж</div>
+        <div class="kpi-value" id="kpiRevenue">—</div>
+        <div class="kpi-sub" id="kpiCogs">Себестоимость FIFO: —</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Расходы площадок</div>
+        <div class="kpi-value negative" id="kpiExpenses">—</div>
+        <div class="kpi-sub" id="kpiExpBreakdown">Комиссия / Логистика / Реклама</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Деньги в остатках (FIFO)</div>
+        <div class="kpi-value" id="kpiStockVal">—</div>
+        <div class="kpi-sub" id="kpiStockQty">На складе: — шт.</div>
+      </div>
+    </div>
+    <!-- Панель 3 вкладок -->
+    <div class="tabs-bar">
+      <button class="tab-btn tab-1 active" onclick="switchTab('tab1', this)">1. Сводка и маржинальность</button>
+      <button class="tab-btn tab-2" onclick="switchTab('tab2', this)">2. Детализация FIFO, приходы и остатки</button>
+      <button class="tab-btn tab-3" onclick="switchTab('tab3', this)">3. + Добавить поступление или продажу</button>
+    </div>
+    <!-- ВКЛАДКА 1: Сводка -->
+    <div id="tab1" class="tab-pane active">
+      <div class="insights" id="insightsRow"></div>
+      <div class="two-col">
+        <div class="card">
+          <h2>Прибыльность по товарам</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Товар</th>
+                <th class="num">Продано</th>
+                <th class="num">Выручка</th>
+                <th class="num">FIFO с/с</th>
+                <th class="num">Расходы МП</th>
+                <th class="num">Прибыль</th>
+                <th class="num">Маржа</th>
+              </tr>
+            </thead>
+            <tbody id="byProductBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Показатели по маркетплейсам</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Площадка</th>
+                <th class="num">Продано</th>
+                <th class="num">Выручка</th>
+                <th class="num">Комиссия</th>
+                <th class="num">Логистика</th>
+                <th class="num">Реклама</th>
+                <th class="num">Прибыль</th>
+                <th class="num">Маржа</th>
+              </tr>
+            </thead>
+            <tbody id="byMarketplaceBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- ВКЛАДКА 2: Детализация FIFO, приходы и остатки -->
+    <div id="tab2" class="tab-pane">
+      <div class="card" style="margin-bottom: 14px;">
+        <h2>Детализация продаж и списаний по партиям FIFO (из чего сложилась прибыль)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Дата</th>
+              <th>Площадка</th>
+              <th>Товар (SKU МП)</th>
+              <th class="num">Кол-во</th>
+              <th class="num">Выручка</th>
+              <th>Списание партий FIFO</th>
+              <th class="num">Себестоимость</th>
+              <th class="num">Расходы (Ком / Лог / Рекл)</th>
+              <th class="num">Чистая прибыль</th>
+            </tr>
+          </thead>
+          <tbody id="salesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2>Журнал поступлений товаров</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Товар</th>
+                <th class="num">Пришло</th>
+                <th class="num">Остаток</th>
+                <th class="num">Цена закупки</th>
+                <th class="num">Сумма партии</th>
+              </tr>
+            </thead>
+            <tbody id="purchasesBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Текущие остатки на складе по партиям FIFO</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Товар</th>
+                <th>Партия от</th>
+                <th class="num">Остаток, шт.</th>
+                <th class="num">Цена закупки</th>
+                <th class="num">Стоимость остатка</th>
+              </tr>
+            </thead>
+            <tbody id="stockBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ВКЛАДКА 3: Добавление операций -->
+    <div id="tab3" class="tab-pane">
+      <div class="two-col">
+        <div class="card">
+          <h2>+ Добавить поступление товара</h2>
+          <form class="form-grid" onsubmit="submitPurchase(event)">
+            <div class="field">
+              <label>Дата поступления</label>
+              <input type="date" id="pDate" value="2026-12-08" required />
+            </div>
+            <div class="field">
+              <label>Товар</label>
+              <input type="text" id="pProduct" list="productsList" placeholder="Товар А" required />
+            </div>
+            <div class="field">
+              <label>Количество, шт.</label>
+              <input type="number" id="pQty" min="1" value="2" required />
+            </div>
+            <div class="field">
+              <label>Цена закупки, ₽</label>
+              <input type="number" id="pCost" min="0" step="0.01" value="1100" required />
+            </div>
+            <button type="submit" class="btn-primary">Добавить приход</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>+ Добавить продажу и расходы МП</h2>
+          <form class="form-grid" onsubmit="submitSale(event)">
+            <div class="field">
+              <label>Дата продажи</label>
+              <input type="date" id="sDate" value="2026-12-09" required />
+            </div>
+            <div class="field">
+              <label>Площадка</label>
+              <select id="sMarketplace">
+                <option value="Ozon">Ozon</option>
+                <option value="WB">WB</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Товар</label>
+              <input type="text" id="sProduct" list="productsList" placeholder="Товар А" required />
+            </div>
+            <div class="field">
+              <label>Кол-во, шт.</label>
+              <input type="number" id="sQty" min="1" value="1" required />
+            </div>
+            <div class="field">
+              <label>Цена продажи, ₽</label>
+              <input type="number" id="sPrice" min="0" step="0.01" value="1600" required />
+            </div>
+            <div class="field">
+              <label>Комиссия, ₽</label>
+              <input type="number" id="sComm" min="0" step="0.01" value="160" required />
+            </div>
+            <div class="field">
+              <label>Логистика, ₽</label>
+              <input type="number" id="sLogi" min="0" step="0.01" value="60" required />
+            </div>
+            <div class="field">
+              <label>Реклама, ₽</label>
+              <input type="number" id="sAds" min="0" step="0.01" value="80" required />
+            </div>
+            <button type="submit" class="btn-primary">Провести продажу</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <datalist id="productsList"></datalist>
+  </div>
+  <script>
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function fmtMoney(v) {
+      return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(v || 0)) + " ₽";
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "";
+      const parts = iso.split("-");
+      return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : iso;
+    }
+
+    function showAlert(msg, type = "ok") {
+      const box = document.getElementById("alertBox");
+      box.textContent = msg;
+      box.className = "alert " + type;
+      setTimeout(() => { box.className = "alert"; }, 5000);
+    }
+    async function applyFilter() {
+      await loadAnalytics();
+      const df = document.getElementById("dateFrom").value;
+      const dt = document.getElementById("dateTo").value;
+      if (df || dt) {
+      showAlert(`Фильтр применён (${df ? fmtDate(df) : "начало"} — ${dt ? fmtDate(dt) : "конец"})`, "ok");
+      } else {
+      showAlert("Показаны данные за весь период (даты фильтра не заданы)", "ok");
+  }
+}
+
+     async function clearFilters() {
+       document.getElementById("dateFrom").value = "";
+       document.getElementById("dateTo").value = "";
+       await loadAnalytics();
+       showAlert("Фильтр сброшен — отображаются данные за весь период", "ok");
+}
+    async function loadAnalytics() {
+      const df = document.getElementById("dateFrom").value;
+      const dt = document.getElementById("dateTo").value;
+      const params = new URLSearchParams();
+      if (df) params.set("date_from", df);
+      if (dt) params.set("date_to", dt);
+
+      const res = await fetch("/api/analytics?" + params.toString());
+      const data = await res.json();
+      renderDashboard(data);
+    }
+
+    function renderDashboard(data) {
+      const kpi = data.kpi;
+      const profitEl = document.getElementById("kpiProfit");
+      profitEl.textContent = fmtMoney(kpi.net_profit);
+      profitEl.className = "kpi-value " + (kpi.net_profit >= 0 ? "positive" : "negative");
+      document.getElementById("kpiMargin").textContent = `Маржинальность: ${kpi.margin_pct}%`;
+
+      document.getElementById("kpiRevenue").textContent = fmtMoney(kpi.revenue);
+      document.getElementById("kpiCogs").textContent = `Себестоимость FIFO: ${fmtMoney(kpi.fifo_cogs)}`;
+
+      document.getElementById("kpiExpenses").textContent = fmtMoney(kpi.marketplace_expenses);
+      const eb = kpi.expense_breakdown;
+      document.getElementById("kpiExpBreakdown").textContent =
+        `Ком: ${fmtMoney(eb.commission)} | Лог: ${fmtMoney(eb.logistics)} | Рекл: ${fmtMoney(eb.ads)}`;
+
+      document.getElementById("kpiStockVal").textContent = fmtMoney(kpi.stock_value);
+      document.getElementById("kpiStockQty").textContent = `На складе: ${kpi.stock_qty} шт.`;
+
+      const topProd = data.by_product[0];
+      const topExpMp = [...data.by_marketplace].sort((a, b) => b.marketplace_expenses - a.marketplace_expenses)[0];
+      const expArticles = [
+        { name: "Комиссия МП", val: eb.commission },
+        { name: "Логистика", val: eb.logistics },
+        { name: "Реклама", val: eb.ads }
+      ].sort((a, b) => b.val - a.val)[0];
+
+      document.getElementById("insightsRow").innerHTML = `
+        <div class="insight-box">
+          <strong>2. Лидер по прибыли</strong>
+          ${topProd ? `${topProd.product_name}: ${fmtMoney(topProd.net_profit)} (маржа ${topProd.margin_pct}%)` : "Нет продаж за период"}
+        </div>
+        <div class="insight-box">
+          <strong>3. Где самые высокие расходы</strong>
+          ${topExpMp ? `Площадка ${topExpMp.marketplace} (${fmtMoney(topExpMp.marketplace_expenses)}), главная статья — ${expArticles.name} (${fmtMoney(expArticles.val)})` : "Нет данных"}
+        </div>
+        <div class="insight-box">
+          <strong>4. Замороженный капитал в остатках</strong>
+          ${data.stock_summary.map(s => `${s.product_name}: ${s.qty_remaining} шт. (${fmtMoney(s.stock_value)})`).join(" • ") || "Остатков нет"}
+        </div>
+      `;
+
+      document.getElementById("byProductBody").innerHTML = data.by_product.map(r => `
+        <tr>
+          <td><strong>${r.product_name}</strong></td>
+          <td class="num">${r.sold_qty} шт.</td>
+          <td class="num">${fmtMoney(r.revenue)}</td>
+          <td class="num">${fmtMoney(r.fifo_cogs)}</td>
+          <td class="num">${fmtMoney(r.marketplace_expenses)}</td>
+          <td class="num ${r.net_profit >= 0 ? "positive" : "negative"}"><strong>${fmtMoney(r.net_profit)}</strong></td>
+          <td class="num">${r.margin_pct}%</td>
+        </tr>
+      `).join("") || `<tr><td colspan="7">Нет данных за выбранный период</td></tr>`;
+
+      document.getElementById("byMarketplaceBody").innerHTML = data.by_marketplace.map(r => `
+        <tr>
+          <td><span class="badge ${r.marketplace === "Ozon" ? "badge-ozon" : "badge-wb"}">${r.marketplace}</span></td>
+          <td class="num">${r.sold_qty} шт.</td>
+          <td class="num">${fmtMoney(r.revenue)}</td>
+          <td class="num">${fmtMoney(r.commission)}</td>
+          <td class="num">${fmtMoney(r.logistics)}</td>
+          <td class="num">${fmtMoney(r.ads)}</td>
+          <td class="num ${r.net_profit >= 0 ? "positive" : "negative"}"><strong>${fmtMoney(r.net_profit)}</strong></td>
+          <td class="num">${r.margin_pct}%</td>
+        </tr>
+      `).join("") || `<tr><td colspan="8">Нет данных за выбранный период</td></tr>`;
+
+      document.getElementById("salesBody").innerHTML = data.sales.map(s => {
+        const pills = s.fifo_allocations.map(a =>
+          `<span class="fifo-pill">Партия ${fmtDate(a.purchase_date)}: ${a.qty_allocated} × ${fmtMoney(a.unit_cost)}</span>`
+        ).join("");
+        return `
+          <tr>
+            <td>${fmtDate(s.sale_date)}</td>
+            <td><span class="badge ${s.marketplace === "Ozon" ? "badge-ozon" : "badge-wb"}">${s.marketplace}</span></td>
+            <td><strong>${s.product_name}</strong> <span style="color:var(--muted);font-size:11px;">(${s.external_sku || ""})</span></td>
+            <td class="num">${s.qty} × ${fmtMoney(s.unit_price)}</td>
+            <td class="num">${fmtMoney(s.revenue)}</td>
+            <td>${pills}</td>
+            <td class="num">${fmtMoney(s.fifo_cogs)}</td>
+            <td class="num">${fmtMoney(s.total_expenses)} <div style="font-size:11px;color:var(--muted)">(${s.commission} / ${s.logistics} / ${s.ads})</div></td>
+            <td class="num ${s.net_profit >= 0 ? "positive" : "negative"}"><strong>${fmtMoney(s.net_profit)}</strong> (${s.margin_pct}%)</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="9">Нет продаж за выбранный период</td></tr>`;
+
+      document.getElementById("purchasesBody").innerHTML = data.purchases.map(p => `
+        <tr>
+          <td>${fmtDate(p.purchase_date)}</td>
+          <td><strong>${p.product_name}</strong></td>
+          <td class="num">${p.qty_initial} шт.</td>
+          <td class="num">${p.qty_remaining} шт.</td>
+          <td class="num">${fmtMoney(p.unit_cost)}</td>
+          <td class="num">${fmtMoney(p.total_cost)}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6">Нет поступлений за выбранный период</td></tr>`;
+
+      document.getElementById("stockBody").innerHTML = data.stock_batches.map(b => `
+        <tr>
+          <td><strong>${b.product_name}</strong></td>
+          <td>${fmtDate(b.purchase_date)}</td>
+          <td class="num">${b.qty_remaining} из ${b.qty_initial}</td>
+          <td class="num">${fmtMoney(b.unit_cost)}</td>
+          <td class="num"><strong>${fmtMoney(b.stock_value)}</strong></td>
+        </tr>
+      `).join("");
+
+      document.getElementById("productsList").innerHTML = data.products_catalog
+        .map(name => `<option value="${name}"></option>`)
+        .join("");
+    }
+
+    async function submitPurchase(e) {
+      e.preventDefault();
+      const body = {
+        purchase_date: document.getElementById("pDate").value,
+        product_name: document.getElementById("pProduct").value.trim(),
+        qty: parseInt(document.getElementById("pQty").value, 10),
+        unit_cost: parseFloat(document.getElementById("pCost").value),
+      };
+      const res = await fetch("/api/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert(data.detail || "Ошибка добавления поступления", "error");
+        return;
+      }
+      showAlert("Поступление добавлено, показатели FIFO пересчитаны", "ok");
+      loadAnalytics();
+    }
+
+    async function submitSale(e) {
+      e.preventDefault();
+      const body = {
+        sale_date: document.getElementById("sDate").value,
+        marketplace: document.getElementById("sMarketplace").value,
+        product_name: document.getElementById("sProduct").value.trim(),
+        qty: parseInt(document.getElementById("sQty").value, 10),
+        unit_price: parseFloat(document.getElementById("sPrice").value),
+        commission: parseFloat(document.getElementById("sComm").value),
+        logistics: parseFloat(document.getElementById("sLogi").value),
+        ads: parseFloat(document.getElementById("sAds").value),
+      };
+      const res = await fetch("/api/sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showAlert(data.detail || "Ошибка проведения продажи", "error");
+        return;
+      }
+      showAlert("Продажа проведена по FIFO, отчётность обновлена", "ok");
+      loadAnalytics();
+    }
+
+    async function resetDemo() {
+      await fetch("/api/reset", { method: "POST" });
+      clearFilters();
+      showAlert("Данные сброшены к эталонным значениям из ТЗ EXPIM", "ok");
+    }
+
+    loadAnalytics();
+  </script>
+</body>
+</html>

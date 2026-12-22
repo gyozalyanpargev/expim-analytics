@@ -579,3 +579,6 @@ def create_app(db_path: Path = DEFAULT_DB_PATH) -> FastAPI:
 
 
 app = create_app()
+import uvicorn
+if __name__ == "__main__":
+    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=True)

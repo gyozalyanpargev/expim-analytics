@@ -218,7 +218,7 @@
       <div class="filters">
         <label>Период с <input type="date" id="dateFrom" /></label>
         <label>по <input type="date" id="dateTo" /></label>
-        <button class="btn-primary" onclick="loadAnalytics()">Применить</button>
+        <button class="btn-primary" onclick="applyFilter()">Применить</button>
         <button class="btn-secondary" onclick="clearFilters()">Весь период</button>
         <button class="btn-danger" onclick="resetDemo()">Сбросить к ТЗ</button>
       </div>
@@ -445,29 +445,60 @@
       return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : iso;
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatErrorDetail(detail, fallback) {
+      if (!detail) return fallback;
+      if (typeof detail === "string") return detail;
+      if (Array.isArray(detail)) {
+        return detail.map(item => {
+          if (typeof item === "string") return item;
+          const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : "";
+          return field ? `${field}: ${item.msg}` : (item.msg || JSON.stringify(item));
+        }).join("; ");
+      }
+      return fallback;
+    }
+
+    let alertTimer = null;
+
     function showAlert(msg, type = "ok") {
       const box = document.getElementById("alertBox");
       box.textContent = msg;
       box.className = "alert " + type;
-      setTimeout(() => { box.className = "alert"; }, 5000);
+      if (alertTimer) clearTimeout(alertTimer);
+      alertTimer = setTimeout(() => { box.className = "alert"; }, 5000);
     }
+
     async function applyFilter() {
-      await loadAnalytics();
+      const ok = await loadAnalytics();
+      if (!ok) return;
       const df = document.getElementById("dateFrom").value;
       const dt = document.getElementById("dateTo").value;
       if (df || dt) {
-      showAlert(`Фильтр применён (${df ? fmtDate(df) : "начало"} — ${dt ? fmtDate(dt) : "конец"})`, "ok");
+        showAlert(`Фильтр применён (${df ? fmtDate(df) : "начало"} — ${dt ? fmtDate(dt) : "конец"})`, "ok");
       } else {
-      showAlert("Показаны данные за весь период (даты фильтра не заданы)", "ok");
-  }
-}
+        showAlert("Показаны данные за весь период (даты фильтра не заданы)", "ok");
+      }
+    }
 
-     async function clearFilters() {
-       document.getElementById("dateFrom").value = "";
-       document.getElementById("dateTo").value = "";
-       await loadAnalytics();
-       showAlert("Фильтр сброшен — отображаются данные за весь период", "ok");
-}
+    async function clearFilters(showMessage = true) {
+      document.getElementById("dateFrom").value = "";
+      document.getElementById("dateTo").value = "";
+      const ok = await loadAnalytics();
+      if (ok && showMessage) {
+        showAlert("Фильтр сброшен — отображаются данные за весь период", "ok");
+      }
+      return ok;
+    }
+
     async function loadAnalytics() {
       const df = document.getElementById("dateFrom").value;
       const dt = document.getElementById("dateTo").value;
@@ -475,9 +506,19 @@
       if (df) params.set("date_from", df);
       if (dt) params.set("date_to", dt);
 
-      const res = await fetch("/api/analytics?" + params.toString());
-      const data = await res.json();
-      renderDashboard(data);
+      try {
+        const res = await fetch("/api/analytics?" + params.toString());
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAlert(formatErrorDetail(data.detail, "Ошибка загрузки аналитики"), "error");
+          return false;
+        }
+        renderDashboard(data);
+        return true;
+      } catch (_err) {
+        showAlert("Ошибка сети при загрузке аналитики", "error");
+        return false;
+      }
     }
 
     function renderDashboard(data) {
@@ -509,85 +550,85 @@
       document.getElementById("insightsRow").innerHTML = `
         <div class="insight-box">
           <strong>2. Лидер по прибыли</strong>
-          ${topProd ? `${topProd.product_name}: ${fmtMoney(topProd.net_profit)} (маржа ${topProd.margin_pct}%)` : "Нет продаж за период"}
+          ${topProd ? `${escapeHtml(topProd.product_name)}: ${escapeHtml(fmtMoney(topProd.net_profit))} (маржа ${escapeHtml(topProd.margin_pct)}%)` : "Нет продаж за период"}
         </div>
         <div class="insight-box">
           <strong>3. Где самые высокие расходы</strong>
-          ${topExpMp ? `Площадка ${topExpMp.marketplace} (${fmtMoney(topExpMp.marketplace_expenses)}), главная статья — ${expArticles.name} (${fmtMoney(expArticles.val)})` : "Нет данных"}
+          ${topExpMp ? `Площадка ${escapeHtml(topExpMp.marketplace)} (${escapeHtml(fmtMoney(topExpMp.marketplace_expenses))}), главная статья — ${escapeHtml(expArticles.name)} (${escapeHtml(fmtMoney(expArticles.val))})` : "Нет данных"}
         </div>
         <div class="insight-box">
           <strong>4. Замороженный капитал в остатках</strong>
-          ${data.stock_summary.map(s => `${s.product_name}: ${s.qty_remaining} шт. (${fmtMoney(s.stock_value)})`).join(" • ") || "Остатков нет"}
+          ${data.stock_summary.map(s => `${escapeHtml(s.product_name)}: ${escapeHtml(s.qty_remaining)} шт. (${escapeHtml(fmtMoney(s.stock_value))})`).join(" • ") || "Остатков нет"}
         </div>
       `;
 
       document.getElementById("byProductBody").innerHTML = data.by_product.map(r => `
         <tr>
-          <td><strong>${r.product_name}</strong></td>
-          <td class="num">${r.sold_qty} шт.</td>
-          <td class="num">${fmtMoney(r.revenue)}</td>
-          <td class="num">${fmtMoney(r.fifo_cogs)}</td>
-          <td class="num">${fmtMoney(r.marketplace_expenses)}</td>
-          <td class="num ${r.net_profit >= 0 ? "positive" : "negative"}"><strong>${fmtMoney(r.net_profit)}</strong></td>
-          <td class="num">${r.margin_pct}%</td>
+          <td><strong>${escapeHtml(r.product_name)}</strong></td>
+          <td class="num">${escapeHtml(r.sold_qty)} шт.</td>
+          <td class="num">${escapeHtml(fmtMoney(r.revenue))}</td>
+          <td class="num">${escapeHtml(fmtMoney(r.fifo_cogs))}</td>
+          <td class="num">${escapeHtml(fmtMoney(r.marketplace_expenses))}</td>
+          <td class="num ${r.net_profit >= 0 ? "positive" : "negative"}"><strong>${escapeHtml(fmtMoney(r.net_profit))}</strong></td>
+          <td class="num">${escapeHtml(r.margin_pct)}%</td>
         </tr>
       `).join("") || `<tr><td colspan="7">Нет данных за выбранный период</td></tr>`;
 
       document.getElementById("byMarketplaceBody").innerHTML = data.by_marketplace.map(r => `
         <tr>
-          <td><span class="badge ${r.marketplace === "Ozon" ? "badge-ozon" : "badge-wb"}">${r.marketplace}</span></td>
-          <td class="num">${r.sold_qty} шт.</td>
-          <td class="num">${fmtMoney(r.revenue)}</td>
-          <td class="num">${fmtMoney(r.commission)}</td>
-          <td class="num">${fmtMoney(r.logistics)}</td>
-          <td class="num">${fmtMoney(r.ads)}</td>
-          <td class="num ${r.net_profit >= 0 ? "positive" : "negative"}"><strong>${fmtMoney(r.net_profit)}</strong></td>
-          <td class="num">${r.margin_pct}%</td>
+          <td><span class="badge ${r.marketplace === "Ozon" ? "badge-ozon" : "badge-wb"}">${escapeHtml(r.marketplace)}</span></td>
+          <td class="num">${escapeHtml(r.sold_qty)} шт.</td>
+          <td class="num">${escapeHtml(fmtMoney(r.revenue))}</td>
+          <td class="num">${escapeHtml(fmtMoney(r.commission))}</td>
+          <td class="num">${escapeHtml(fmtMoney(r.logistics))}</td>
+          <td class="num">${escapeHtml(fmtMoney(r.ads))}</td>
+          <td class="num ${r.net_profit >= 0 ? "positive" : "negative"}"><strong>${escapeHtml(fmtMoney(r.net_profit))}</strong></td>
+          <td class="num">${escapeHtml(r.margin_pct)}%</td>
         </tr>
       `).join("") || `<tr><td colspan="8">Нет данных за выбранный период</td></tr>`;
 
       document.getElementById("salesBody").innerHTML = data.sales.map(s => {
         const pills = s.fifo_allocations.map(a =>
-          `<span class="fifo-pill">Партия ${fmtDate(a.purchase_date)}: ${a.qty_allocated} × ${fmtMoney(a.unit_cost)}</span>`
+          `<span class="fifo-pill">Партия ${escapeHtml(fmtDate(a.purchase_date))}: ${escapeHtml(a.qty_allocated)} × ${escapeHtml(fmtMoney(a.unit_cost))}</span>`
         ).join("");
         return `
           <tr>
-            <td>${fmtDate(s.sale_date)}</td>
-            <td><span class="badge ${s.marketplace === "Ozon" ? "badge-ozon" : "badge-wb"}">${s.marketplace}</span></td>
-            <td><strong>${s.product_name}</strong> <span style="color:var(--muted);font-size:11px;">(${s.external_sku || ""})</span></td>
-            <td class="num">${s.qty} × ${fmtMoney(s.unit_price)}</td>
-            <td class="num">${fmtMoney(s.revenue)}</td>
+            <td>${escapeHtml(fmtDate(s.sale_date))}</td>
+            <td><span class="badge ${s.marketplace === "Ozon" ? "badge-ozon" : "badge-wb"}">${escapeHtml(s.marketplace)}</span></td>
+            <td><strong>${escapeHtml(s.product_name)}</strong> <span style="color:var(--muted);font-size:11px;">(${escapeHtml(s.external_sku || "")})</span></td>
+            <td class="num">${escapeHtml(s.qty)} × ${escapeHtml(fmtMoney(s.unit_price))}</td>
+            <td class="num">${escapeHtml(fmtMoney(s.revenue))}</td>
             <td>${pills}</td>
-            <td class="num">${fmtMoney(s.fifo_cogs)}</td>
-            <td class="num">${fmtMoney(s.total_expenses)} <div style="font-size:11px;color:var(--muted)">(${s.commission} / ${s.logistics} / ${s.ads})</div></td>
-            <td class="num ${s.net_profit >= 0 ? "positive" : "negative"}"><strong>${fmtMoney(s.net_profit)}</strong> (${s.margin_pct}%)</td>
+            <td class="num">${escapeHtml(fmtMoney(s.fifo_cogs))}</td>
+            <td class="num">${escapeHtml(fmtMoney(s.total_expenses))} <div style="font-size:11px;color:var(--muted)">(${escapeHtml(s.commission)} / ${escapeHtml(s.logistics)} / ${escapeHtml(s.ads)})</div></td>
+            <td class="num ${s.net_profit >= 0 ? "positive" : "negative"}"><strong>${escapeHtml(fmtMoney(s.net_profit))}</strong> (${escapeHtml(s.margin_pct)}%)</td>
           </tr>
         `;
       }).join("") || `<tr><td colspan="9">Нет продаж за выбранный период</td></tr>`;
 
       document.getElementById("purchasesBody").innerHTML = data.purchases.map(p => `
         <tr>
-          <td>${fmtDate(p.purchase_date)}</td>
-          <td><strong>${p.product_name}</strong></td>
-          <td class="num">${p.qty_initial} шт.</td>
-          <td class="num">${p.qty_remaining} шт.</td>
-          <td class="num">${fmtMoney(p.unit_cost)}</td>
-          <td class="num">${fmtMoney(p.total_cost)}</td>
+          <td>${escapeHtml(fmtDate(p.purchase_date))}</td>
+          <td><strong>${escapeHtml(p.product_name)}</strong></td>
+          <td class="num">${escapeHtml(p.qty_initial)} шт.</td>
+          <td class="num">${escapeHtml(p.qty_remaining)} шт.</td>
+          <td class="num">${escapeHtml(fmtMoney(p.unit_cost))}</td>
+          <td class="num">${escapeHtml(fmtMoney(p.total_cost))}</td>
         </tr>
       `).join("") || `<tr><td colspan="6">Нет поступлений за выбранный период</td></tr>`;
 
       document.getElementById("stockBody").innerHTML = data.stock_batches.map(b => `
         <tr>
-          <td><strong>${b.product_name}</strong></td>
-          <td>${fmtDate(b.purchase_date)}</td>
-          <td class="num">${b.qty_remaining} из ${b.qty_initial}</td>
-          <td class="num">${fmtMoney(b.unit_cost)}</td>
-          <td class="num"><strong>${fmtMoney(b.stock_value)}</strong></td>
+          <td><strong>${escapeHtml(b.product_name)}</strong></td>
+          <td>${escapeHtml(fmtDate(b.purchase_date))}</td>
+          <td class="num">${escapeHtml(b.qty_remaining)} из ${escapeHtml(b.qty_initial)}</td>
+          <td class="num">${escapeHtml(fmtMoney(b.unit_cost))}</td>
+          <td class="num"><strong>${escapeHtml(fmtMoney(b.stock_value))}</strong></td>
         </tr>
       `).join("");
 
       document.getElementById("productsList").innerHTML = data.products_catalog
-        .map(name => `<option value="${name}"></option>`)
+        .map(name => `<option value="${escapeHtml(name)}"></option>`)
         .join("");
     }
 
@@ -599,18 +640,22 @@
         qty: parseInt(document.getElementById("pQty").value, 10),
         unit_cost: parseFloat(document.getElementById("pCost").value),
       };
-      const res = await fetch("/api/purchases", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showAlert(data.detail || "Ошибка добавления поступления", "error");
-        return;
+      try {
+        const res = await fetch("/api/purchases", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAlert(formatErrorDetail(data.detail, "Ошибка добавления поступления"), "error");
+          return;
+        }
+        showAlert("Поступление добавлено, показатели FIFO пересчитаны", "ok");
+        await loadAnalytics();
+      } catch (_err) {
+        showAlert("Ошибка сети при добавлении поступления", "error");
       }
-      showAlert("Поступление добавлено, показатели FIFO пересчитаны", "ok");
-      loadAnalytics();
     }
 
     async function submitSale(e) {
@@ -625,24 +670,39 @@
         logistics: parseFloat(document.getElementById("sLogi").value),
         ads: parseFloat(document.getElementById("sAds").value),
       };
-      const res = await fetch("/api/sales", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showAlert(data.detail || "Ошибка проведения продажи", "error");
-        return;
+      try {
+        const res = await fetch("/api/sales", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAlert(formatErrorDetail(data.detail, "Ошибка проведения продажи"), "error");
+          return;
+        }
+        showAlert("Продажа проведена по FIFO, отчётность обновлена", "ok");
+        await loadAnalytics();
+      } catch (_err) {
+        showAlert("Ошибка сети при проведении продажи", "error");
       }
-      showAlert("Продажа проведена по FIFO, отчётность обновлена", "ok");
-      loadAnalytics();
     }
 
     async function resetDemo() {
-      await fetch("/api/reset", { method: "POST" });
-      clearFilters();
-      showAlert("Данные сброшены к эталонным значениям из ТЗ EXPIM", "ok");
+      try {
+        const res = await fetch("/api/reset", { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAlert(formatErrorDetail(data.detail, "Ошибка сброса данных"), "error");
+          return;
+        }
+        const ok = await clearFilters(false);
+        if (ok) {
+          showAlert("Данные сброшены к эталонным значениям из ТЗ EXPIM", "ok");
+        }
+      } catch (_err) {
+        showAlert("Ошибка сети при сбросе данных", "error");
+      }
     }
 
     loadAnalytics();
